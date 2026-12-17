@@ -23,6 +23,14 @@ import { UserQuestionsFeature } from '../features/user-questions.js';
 import { startMediaCleanup } from '../media/media-cleaner.js';
 import { ensureVisionInputModal, registerDescribeImageTool } from '../media/vision-tool.js';
 
+const WATCHDOG_INTERVAL_MS = 30_000;
+const WATCHDOG_OFFLINE_GRACE_MS = 60_000;
+const WEBSOCKET_OPEN = 1;
+
+type GatewayConnectionState = {
+  currentWs?: { readyState?: number } | null;
+};
+
 export async function bootstrapGateway(
   ctx: Context,
   agents: DshAgentRegistry,
@@ -121,15 +129,55 @@ export async function bootstrapGateway(
   // ── 生命周期 ──
   (ctx as unknown as { effect(fn: () => (() => Promise<void>) | void, name?: string): void })
     .effect(() => {
-      logger.info(`Starting bot (appId=${config.appId})`);
-      bot.start().catch((err: unknown) => {
-        logger.error(`Bot start failed: ${err instanceof Error ? err.message : String(err)}`);
-      });
+      let disposed = false;
+      let restarting = false;
+      let offlineSince = 0;
+      let startPromise = Promise.resolve();
+
+      const isOnline = () => {
+        const gateway = (bot as unknown as { gateway?: GatewayConnectionState | null }).gateway;
+        return gateway?.currentWs?.readyState === WEBSOCKET_OPEN;
+      };
+
+      const startBot = () => {
+        logger.info(`Starting bot (appId=${config.appId})`);
+        startPromise = bot.start().catch((err: unknown) => {
+          logger.error(`Bot start failed: ${err instanceof Error ? err.message : String(err)}`);
+        });
+      };
+
+      const restartBot = async () => {
+        if (disposed || restarting) return;
+        restarting = true;
+        offlineSince = 0;
+        logger.warn('QQ Bot offline, restarting gateway...');
+        console.log('[im-qqbot] Watchdog: QQ Bot offline, restarting gateway...');
+        bot.stop();
+        await startPromise.catch(() => { });
+        if (!disposed) startBot();
+        restarting = false;
+      };
+
+      startBot();
+      const watchdog = setInterval(() => {
+        if (disposed || restarting) return;
+        if (isOnline()) {
+          offlineSince = 0;
+          return;
+        }
+        if (!offlineSince) offlineSince = Date.now();
+        if (Date.now() - offlineSince >= WATCHDOG_OFFLINE_GRACE_MS) {
+          void restartBot();
+        }
+      }, WATCHDOG_INTERVAL_MS);
 
       return async () => {
+        disposed = true;
+        clearInterval(watchdog);
         logger.info('Shutting down');
         await manager.disposeAll();
         bot.stop();
+        await startPromise.catch(() => { });
       };
     }, 'im-qqbot.lifecycle');
 }
