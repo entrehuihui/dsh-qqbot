@@ -136,14 +136,6 @@ export function registerQQMediaTools(ctx, manager, bot, logger) {
     logger.info('im-qqbot: QQ media tool registered (qq_send_media)');
 }
 function getToolsRegistry(ctx) {
-    try {
-        const service = ctx.get('tools');
-        if (service)
-            return service;
-    }
-    catch {
-        // ignore
-    }
-    return ctx.tools;
+    return ctx.get('tools');
 }
 //# sourceMappingURL=qq-media.js.map

@@ -9,6 +9,7 @@
 ### 修复
 
 - **QQ 网关离线后自动恢复**：SDK 自带重连次数耗尽或遇到致命关闭码时，插件会停留在 `active` 但不在线的状态。现在增加看门狗，每 30 秒检查 WebSocket，连续约 60 秒不在线便停止旧网关、等待其收尾并重新启动；插件关停时同步清理看门狗。
+- **插件启动失败 `cannot get property "tools" without inject`**：插件此前通过 `ctx.get('tools')` 取工具注册表，若启动时 `tools` 服务尚未激活就回退到 `ctx.tools`；但 `inject` 只声明了 `agents`，cordis 会拒绝访问并让整个插件进入 `failed` 状态。现在把 `tools` 加入 `inject`，启动前会等待工具服务就绪，并移除了会抛错的兜底访问。
 
 ## [0.6.5] - 2026-10-24
 

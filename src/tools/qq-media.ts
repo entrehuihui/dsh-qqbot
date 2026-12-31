@@ -187,12 +187,5 @@ export function registerQQMediaTools(
 }
 
 function getToolsRegistry(ctx: Context): ToolsRegistryLike | undefined {
-  try {
-    const service = ctx.get('tools') as ToolsRegistryLike | undefined;
-    if (service) return service;
-  } catch {
-    // ignore
-  }
-
-  return (ctx as unknown as { tools?: ToolsRegistryLike }).tools;
+  return ctx.get('tools') as ToolsRegistryLike | undefined;
 }

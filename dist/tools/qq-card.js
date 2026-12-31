@@ -51,15 +51,7 @@ function resolveMode(args) {
     return 'markdown';
 }
 function getToolsRegistry(ctx) {
-    try {
-        const service = ctx.get('tools');
-        if (service)
-            return service;
-    }
-    catch {
-        // ignore
-    }
-    return ctx.tools;
+    return ctx.get('tools');
 }
 export function registerQQCardTools(ctx, manager, bot, logger) {
     const tools = getToolsRegistry(ctx);
