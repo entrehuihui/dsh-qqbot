@@ -18,11 +18,11 @@ export function modelCommand({ manager, config }: CommandDeps): CategorizedComma
         const current = manager.getEffectiveModel(scope, peerId);
         const models = await manager.listAvailableModels();
 
-        // 当前模型展示：优先用别名（name），找不到别名时回退到 provider/model id
+        // 当前模型展示：优先用别名（name），找不到别名时回退到 provider/model id；别名后附 provider 便于区分同名路由
         let currentDisplay = '宿主默认配置';
         if (current) {
           const matched = models.find((m) => m.provider === current.provider && m.id === current.model);
-          currentDisplay = matched?.name ?? `${current.provider}/${current.model}`;
+          currentDisplay = matched?.name ? `${matched.name}（${current.provider}）` : `${current.provider}/${current.model}`;
         }
 
         const lines: string[] = [
@@ -35,7 +35,7 @@ export function modelCommand({ manager, config }: CommandDeps): CategorizedComma
           lines.push('', '**可用模型（点击切换）:**');
           for (const m of models) {
             const modelPath = `${m.provider}/${m.id}`;
-            const displayName = m.name ? `${m.name}` : modelPath;
+            const displayName = `${m.provider} · ${m.name ?? m.id}`;
             lines.push(`<qqbot-cmd-input text="/model ${modelPath}" show="/model ${displayName}"/>`);
           }
         }
